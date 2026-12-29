@@ -108,7 +108,9 @@ gpg --decrypt backup.sql.gz.gpg | gunzip > restore.sql
 psql "NEW-PROJECT-CONNECTION-STRING" --single-transaction -v ON_ERROR_STOP=1 -f restore.sql
 ```
 
-Then delete `restore.sql`. Practise this once before you need it.
+Then delete `restore.sql`. Every backup run also practises this in a throwaway
+database and compares the row counts, so a backup that can't be restored turns
+the run red.
 
 ## 6. When something goes wrong
 

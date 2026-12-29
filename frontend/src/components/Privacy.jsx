@@ -26,7 +26,8 @@ export default function Privacy({ onBack }) {
         Your voice is sent live to Google's Gemini service, which produces the replies and
         corrections. Depending on the plan this app uses, Google may use that content to improve
         its products, so please don't share private information while practising. Supabase stores
-        accounts and saved conversations. Our hosting providers process your IP address to deliver
+        accounts and saved conversations. If something breaks, Sentry gets a report of the error,
+        without your conversation, name or email. Our hosting providers process your IP address to deliver
         the app and prevent abuse.
       </p>
 

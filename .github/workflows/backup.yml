@@ -17,6 +17,8 @@ jobs:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - name: Check setup
         id: setup
         run: |
@@ -48,3 +50,49 @@ jobs:
           path: backup.sql.gz.gpg
           retention-days: 60
           if-no-files-found: error
+      - name: Practise restoring it
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          # Follows the steps in OPERATIONS.md, but into an empty database that
+          # disappears with this machine. The live one is only ever read.
+          docker run -d --name restore -e SUPABASE_DB_URL -e POSTGRES_PASSWORD=throwaway \
+            postgres:17-alpine > /dev/null
+          for _ in $(seq 30); do
+            docker exec restore pg_isready -q -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
+          # Terse, so an error can never print somebody's data into the log.
+          new() {
+            docker exec -i restore psql -h 127.0.0.1 -U postgres -qAt \
+              -v ON_ERROR_STOP=1 -v VERBOSITY=terse "$@"
+          }
+          live() { docker exec restore sh -c 'psql "$SUPABASE_DB_URL" -qAt -v ON_ERROR_STOP=1 -c "$1"' - "$1"; }
+
+          # What a new Supabase project already has.
+          new <<'SQL'
+          create role anon;
+          create role authenticated;
+          create schema auth;
+          create function auth.uid() returns uuid language sql stable as
+            $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+          grant usage on schema auth, public to anon, authenticated;
+          SQL
+          docker exec restore sh -c 'pg_dump "$SUPABASE_DB_URL" --schema-only --no-owner \
+            --no-privileges -t auth.users -t auth.identities' | new > /dev/null
+
+          new < supabase/schema.sql > /dev/null
+          gpg --batch --pinentry-mode loopback --decrypt --passphrase-fd 3 \
+            backup.sql.gz.gpg 3<<<"$BACKUP_PASSPHRASE" | gunzip \
+            | new --single-transaction > /dev/null
+
+          for table in auth.users auth.identities public.practice_sessions; do
+            want=$(live "select count(*) from $table")
+            got=$(new -c "select count(*) from $table")
+            echo "$table: $want live, $got restored"
+            [ "$want" = "$got" ] || { echo "::error::$table did not restore fully. If someone signed up just now, run this again."; exit 1; }
+          done
+          # Someone who isn't signed in as anyone must still see nothing.
+          seen=$(new -c "set role authenticated; select count(*) from public.practice_sessions")
+          [ "$seen" = 0 ] || { echo "::error::the access rules did not come back"; exit 1; }
+          echo "::notice::Restore test passed."
