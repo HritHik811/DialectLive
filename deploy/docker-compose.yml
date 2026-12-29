@@ -1,0 +1,64 @@
+# Always-on $0 deployment on a single VM (e.g. Oracle Cloud Always Free).
+#
+# Caddy terminates TLS with a certificate it obtains and renews itself, serves
+# the built SPA, and proxies /api/* and /ws/* to the backend. One origin for
+# everything, so CORS never enters the picture and the WebSocket Origin check
+# is satisfied by construction.
+#
+# Usage, from the repo root:
+#   cd frontend && npm ci && npm run build && cd ..
+#   export SITE_DOMAIN=dialectlive.example.com
+#   docker compose -f deploy/docker-compose.yml up -d --build
+#
+# The backend reads backend/.env (copy backend/.env.example). Note that with
+# this layout the frontend needs NO VITE_WS_URL at all: same-origin defaults
+# resolve to wss://<your domain>/ws/session.
+
+name: dialectlive
+
+services:
+  backend:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    env_file:
+      - ../backend/.env
+    environment:
+      # Same-origin, so the only allowed origin is the site itself.
+      ALLOWED_ORIGINS: "https://${SITE_DOMAIN:?set SITE_DOMAIN}"
+      WS_ENFORCE_ORIGIN: "true"
+      REQUIRE_AUTH: "true"
+      # Caddy is the proxy in front, and it is one we control, so the
+      # forwarded client IP can be trusted here.
+      TRUST_PROXY_HEADERS: "true"
+    # No published ports: reachable only from Caddy on the compose network.
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status==200 else 1)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_DOMAIN: "${SITE_DOMAIN:?set SITE_DOMAIN}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend/dist:/srv/www:ro
+      # Persist issued certificates. Without these volumes every restart
+      # re-requests them and you will hit Let's Encrypt rate limits.
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

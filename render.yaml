@@ -1,0 +1,84 @@
+# Render Blueprint — DialectLive backend on the free tier.
+#
+# Deploy with: Render Dashboard -> New -> Blueprint -> pick this repo.
+# The frontend is NOT defined here: it goes to Cloudflare Pages, whose static
+# bandwidth is unlimited, which keeps Render's metered outbound allowance
+# entirely available for streamed audio. See DEPLOY.md.
+#
+# Secrets use `sync: false` so Render prompts for them once and stores them in
+# the dashboard. GEMINI_API_KEY must never be committed.
+
+services:
+  - type: web
+    name: dialectlive-api
+    runtime: python
+    plan: free
+    # Put the backend near your users: every audio chunk travels
+    # browser -> Render -> Gemini and back, so region choice is audible.
+    # singapore is the closest free region to South Asia; oregon/frankfurt
+    # are the usual defaults elsewhere.
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # One worker, deliberately: rate_limit.py keeps its counters in process,
+    # so N workers would mean N independent copies of every limit (and the
+    # free instance has neither the CPU nor the RAM for more than one).
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1 --ws-max-size 65536
+    # Catches a deploy that boots but can't serve. If you find free instance
+    # hours draining faster than expected, remove this first - see DEPLOY.md.
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12"
+
+      # ---- Secret: set in the dashboard, never in git ----
+      - key: GEMINI_API_KEY
+        sync: false
+
+      - key: GEMINI_LIVE_MODEL
+        value: gemini-3.8-live
+
+      # ---- Must match the deployed frontend origin exactly ----
+      # No trailing slash. Update after the Cloudflare Pages URL exists.
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: WS_ENFORCE_ORIGIN
+        value: "true"
+
+      # ---- Sign-in (Supabase) ----
+      # REQUIRE_AUTH stays on, so a missing URL or key refuses every session
+      # instead of opening the app to everyone.
+      - key: REQUIRE_AUTH
+        value: "true"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+
+      # ---- MANDATORY on Render ----
+      # The visitor's real address. Render KEEPS any X-Forwarded-For a visitor
+      # sends, so that header can be faked; this one is always overwritten.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+
+      # ---- Optional error monitoring ----
+      - key: SENTRY_DSN
+        sync: false
+      - key: APP_ENV
+        value: production
+
+      # ---- Guardrails tuned for a free instance ----
+      - key: MAX_SESSION_SECONDS
+        value: "600"
+      - key: MAX_SESSIONS_PER_IP
+        value: "1"
+      - key: MAX_CONCURRENT_SESSIONS
+        value: "3"
+      - key: SESSION_STARTS_PER_WINDOW
+        value: "5"
+      - key: RATE_LIMIT_WINDOW_SECONDS
+        value: "60"
+
+      - key: LOG_LEVEL
+        value: INFO

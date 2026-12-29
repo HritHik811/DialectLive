@@ -1,0 +1,10 @@
+# Security headers for Cloudflare Pages.
+# If the backend moves off onrender.com, or to a custom domain, add the new
+# address to connect-src below or the browser will block the connection.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.onrender.com wss://*.onrender.com https://*.supabase.co https://*.sentry.io; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: microphone=(self), camera=(), geolocation=(), payment=()

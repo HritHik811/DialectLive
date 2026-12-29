@@ -1,0 +1,50 @@
+# Weekly encrypted copy of the database, for the Supabase free plan, which has
+# no backups. Does nothing until both secrets exist. Setup: see OPERATIONS.md.
+name: Database backup
+
+on:
+  schedule:
+    - cron: "23 20 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -n "$SUPABASE_DB_URL" ] && [ -n "$BACKUP_PASSPHRASE" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Backup skipped: the two secrets aren't set."
+          fi
+      - name: Copy and encrypt
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          # The unencrypted copy only ever exists inside this pipe.
+          docker run --rm -e SUPABASE_DB_URL postgres:17-alpine \
+            sh -c 'pg_dump "$SUPABASE_DB_URL" --data-only --no-owner \
+              -t auth.users -t auth.identities -t public.practice_sessions' \
+            | gzip \
+            | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+                --passphrase-fd 3 -o backup.sql.gz.gpg 3<<<"$BACKUP_PASSPHRASE"
+          # A broken copy is worse than none, so prove it opens and has data.
+          gpg --batch --pinentry-mode loopback --decrypt --passphrase-fd 3 \
+            backup.sql.gz.gpg 3<<<"$BACKUP_PASSPHRASE" | gunzip > /tmp/check.sql
+          grep -q "practice_sessions" /tmp/check.sql
+          rm /tmp/check.sql
+      - uses: actions/upload-artifact@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          name: database-backup
+          path: backup.sql.gz.gpg
+          retention-days: 60
+          if-no-files-found: error

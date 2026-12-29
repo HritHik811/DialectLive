@@ -1,0 +1,897 @@
+/* ==========================================================
+   AI DIALECT COACH
+   global.css
+   PART 1
+========================================================== */
+
+/* ==========================================================
+   RESET
+========================================================== */
+
+*,
+*::before,
+*::after{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+html{
+    scroll-behavior:smooth;
+    font-size:16px;
+    -webkit-text-size-adjust:100%;
+}
+
+body{
+    min-height:100vh;
+    overflow-x:hidden;
+
+    background:var(--bg-primary);
+
+    color:var(--text-primary);
+
+    font-family:var(--font-body);
+
+    line-height:1.6;
+
+    text-rendering:optimizeLegibility;
+
+    -webkit-font-smoothing:antialiased;
+
+    -moz-osx-font-smoothing:grayscale;
+}
+
+/* ==========================================================
+   ROOT ELEMENT
+========================================================== */
+
+#root{
+    min-height:100vh;
+    width:100%;
+    position:relative;
+}
+
+/* ==========================================================
+   IMAGES
+========================================================== */
+
+img,
+picture{
+    display:block;
+    max-width:100%;
+}
+
+svg{
+    display:block;
+}
+
+/* ==========================================================
+   LINKS
+========================================================== */
+
+a{
+    color:inherit;
+    text-decoration:none;
+    transition:var(--transition);
+}
+
+a:hover{
+    opacity:.9;
+}
+
+/* ==========================================================
+   LISTS
+========================================================== */
+
+ul,
+ol{
+    list-style:none;
+}
+
+/* ==========================================================
+   BUTTONS
+========================================================== */
+
+button{
+
+    font-family:inherit;
+
+    border:none;
+
+    outline:none;
+
+    cursor:pointer;
+
+    background:none;
+
+    color:inherit;
+
+    transition:
+        transform var(--transition-fast),
+        background var(--transition-fast),
+        box-shadow var(--transition-fast),
+        border var(--transition-fast);
+
+}
+
+button:disabled{
+
+    cursor:not-allowed;
+
+    opacity:.55;
+
+}
+
+button:not(:disabled):hover{
+
+    transform:translateY(-2px);
+
+}
+
+button:not(:disabled):active{
+
+    transform:scale(.98);
+
+}
+
+/* ==========================================================
+   INPUTS
+========================================================== */
+
+input,
+textarea,
+select{
+
+    width:100%;
+
+    font:inherit;
+
+    color:var(--text-primary);
+
+    background:var(--surface-1);
+
+    border:1px solid var(--border-light);
+
+    border-radius:var(--radius-md);
+
+    padding:.9rem 1rem;
+
+    transition:var(--transition);
+
+}
+
+textarea{
+
+    resize:vertical;
+
+}
+
+input::placeholder,
+textarea::placeholder{
+
+    color:var(--text-muted);
+
+}
+
+input:hover,
+textarea:hover,
+select:hover{
+
+    border-color:var(--border-medium);
+
+}
+
+input:focus,
+textarea:focus,
+select:focus{
+
+    outline:none;
+
+    border-color:var(--primary);
+
+    box-shadow:
+        0 0 0 4px rgba(111,140,255,.15);
+
+    background:var(--surface-2);
+
+}
+
+/* ==========================================================
+   HEADINGS
+========================================================== */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6{
+
+    font-family:var(--font-display);
+
+    font-weight:var(--fw-semibold);
+
+    line-height:1.2;
+
+}
+
+h1{
+
+    font-size:clamp(2.6rem,5vw,4.2rem);
+
+}
+
+h2{
+
+    font-size:clamp(2rem,4vw,3rem);
+
+}
+
+h3{
+
+    font-size:1.5rem;
+
+}
+
+h4{
+
+    font-size:1.25rem;
+
+}
+
+/* ==========================================================
+   PARAGRAPHS
+========================================================== */
+
+p{
+
+    color:var(--text-secondary);
+
+}
+
+/* ==========================================================
+   SMALL TEXT
+========================================================== */
+
+small{
+
+    font-size:.85rem;
+
+    color:var(--text-muted);
+
+}
+
+/* ==========================================================
+   STRONG
+========================================================== */
+
+strong{
+
+    color:white;
+
+    font-weight:600;
+
+}
+
+/* ==========================================================
+   CODE
+========================================================== */
+
+code{
+
+    font-family:var(--font-mono);
+
+    background:rgba(255,255,255,.08);
+
+    padding:.2rem .45rem;
+
+    border-radius:6px;
+
+}
+
+/* ==========================================================
+   HR
+========================================================== */
+
+hr{
+
+    border:none;
+
+    height:1px;
+
+    background:var(--border-light);
+
+}
+
+/* ==========================================================
+   SELECTION
+========================================================== */
+
+::selection{
+
+    background:rgba(111,140,255,.35);
+
+    color:white;
+
+}
+
+/* ==========================================================
+   SCROLLBAR
+========================================================== */
+
+::-webkit-scrollbar{
+
+    width:10px;
+
+}
+
+::-webkit-scrollbar-track{
+
+    background:var(--bg-secondary);
+
+}
+
+::-webkit-scrollbar-thumb{
+
+    background:linear-gradient(
+        180deg,
+        var(--primary),
+        var(--secondary)
+    );
+
+    border-radius:999px;
+
+}
+
+::-webkit-scrollbar-thumb:hover{
+
+    background:linear-gradient(
+        180deg,
+        var(--primary-light),
+        var(--accent)
+    );
+
+}
+
+/* ==========================================================
+   FOCUS
+========================================================== */
+
+:focus-visible{
+
+    outline:2px solid var(--primary);
+
+    outline-offset:3px;
+
+}
+/* ==========================================================
+   AI DIALECT COACH
+   global.css
+   PART 2
+========================================================== */
+
+
+/* ==========================================================
+   CONTAINERS
+========================================================== */
+
+.container{
+    width:min(var(--container-xl),92%);
+    margin-inline:auto;
+}
+
+.container-lg{
+    width:min(var(--container-lg),92%);
+    margin-inline:auto;
+}
+
+.container-md{
+    width:min(var(--container-md),92%);
+    margin-inline:auto;
+}
+
+.container-sm{
+    width:min(var(--container-sm),92%);
+    margin-inline:auto;
+}
+
+/* ==========================================================
+   DISPLAY UTILITIES
+========================================================== */
+
+.hidden{
+    display:none !important;
+}
+
+.block{
+    display:block;
+}
+
+.inline-block{
+    display:inline-block;
+}
+
+.flex{
+    display:flex;
+}
+
+.inline-flex{
+    display:inline-flex;
+}
+
+.grid{
+    display:grid;
+}
+
+/* ==========================================================
+   FLEX HELPERS
+========================================================== */
+
+.flex-center{
+    display:flex;
+    justify-content:center;
+    align-items:center;
+}
+
+.flex-between{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+
+.flex-column{
+    display:flex;
+    flex-direction:column;
+}
+
+.flex-wrap{
+    flex-wrap:wrap;
+}
+
+.items-center{
+    align-items:center;
+}
+
+.justify-center{
+    justify-content:center;
+}
+
+.justify-between{
+    justify-content:space-between;
+}
+
+.gap-xs{gap:.4rem;}
+.gap-sm{gap:.75rem;}
+.gap-md{gap:1rem;}
+.gap-lg{gap:1.5rem;}
+.gap-xl{gap:2rem;}
+
+/* ==========================================================
+   GRID HELPERS
+========================================================== */
+
+.grid-2{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:1.5rem;
+}
+
+.grid-3{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:1.5rem;
+}
+
+.grid-auto{
+    display:grid;
+    grid-template-columns:
+        repeat(auto-fit,minmax(280px,1fr));
+    gap:1.5rem;
+}
+
+/* ==========================================================
+   SPACING
+========================================================== */
+
+.mt-1{margin-top:.5rem;}
+.mt-2{margin-top:1rem;}
+.mt-3{margin-top:1.5rem;}
+.mt-4{margin-top:2rem;}
+.mt-5{margin-top:3rem;}
+
+.mb-1{margin-bottom:.5rem;}
+.mb-2{margin-bottom:1rem;}
+.mb-3{margin-bottom:1.5rem;}
+.mb-4{margin-bottom:2rem;}
+.mb-5{margin-bottom:3rem;}
+
+.py-lg{
+    padding-block:4rem;
+}
+
+.py-xl{
+    padding-block:6rem;
+}
+
+/* ==========================================================
+   TEXT HELPERS
+========================================================== */
+
+.text-center{
+    text-align:center;
+}
+
+.text-left{
+    text-align:left;
+}
+
+.text-right{
+    text-align:right;
+}
+
+.text-muted{
+    color:var(--text-muted);
+}
+
+.text-secondary{
+    color:var(--text-secondary);
+}
+
+.text-primary{
+    color:var(--text-primary);
+}
+
+.text-gradient{
+
+    background:var(--gradient-primary);
+
+    -webkit-background-clip:text;
+    background-clip:text;
+
+    -webkit-text-fill-color:transparent;
+
+}
+
+/* ==========================================================
+   GLASSMORPHISM
+========================================================== */
+
+.glass{
+
+    background:var(--glass-bg);
+
+    backdrop-filter:
+        blur(var(--glass-blur));
+
+    -webkit-backdrop-filter:
+        blur(var(--glass-blur));
+
+    border:1px solid var(--glass-border);
+
+    box-shadow:var(--shadow-card);
+
+}
+
+.glass-hover{
+
+    transition:var(--transition);
+
+}
+
+.glass-hover:hover{
+
+    background:var(--glass-hover);
+
+    border-color:var(--border-strong);
+
+    transform:translateY(-4px);
+
+    box-shadow:
+        var(--shadow-lg),
+        var(--shadow-glow);
+
+}
+
+/* ==========================================================
+   CARDS
+========================================================== */
+
+.card{
+
+    border-radius:var(--radius-xl);
+
+    padding:2rem;
+
+    background:var(--bg-card);
+
+    border:1px solid var(--border-light);
+
+    backdrop-filter:
+        blur(var(--glass-blur));
+
+    transition:var(--transition);
+
+}
+
+.card:hover{
+
+    border-color:var(--border-medium);
+
+}
+
+/* ==========================================================
+   BADGES
+========================================================== */
+
+.badge{
+
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:.5rem;
+
+    padding:.45rem .9rem;
+
+    border-radius:999px;
+
+    background:rgba(255,255,255,.06);
+
+    border:1px solid var(--border-light);
+
+    font-size:.8rem;
+
+}
+
+.badge.success{
+
+    background:rgba(34,197,94,.15);
+
+    color:#79f0a3;
+
+}
+
+.badge.warning{
+
+    background:rgba(250,204,21,.15);
+
+    color:#ffe36c;
+
+}
+
+.badge.danger{
+
+    background:rgba(239,68,68,.15);
+
+    color:#ff9a9a;
+
+}
+
+/* ==========================================================
+   BUTTON HELPERS
+========================================================== */
+
+.btn{
+
+    display:inline-flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    gap:.6rem;
+
+    padding:.95rem 1.5rem;
+
+    border-radius:var(--radius-pill);
+
+    font-weight:600;
+
+    transition:var(--transition);
+
+}
+
+.btn-primary{
+
+    background:var(--gradient-button);
+
+    color:white;
+
+    box-shadow:var(--shadow-glow);
+
+}
+
+.btn-primary:hover{
+
+    transform:translateY(-3px);
+
+    box-shadow:var(--shadow-glow-lg);
+
+}
+
+.btn-secondary{
+
+    background:var(--surface-2);
+
+    border:1px solid var(--border-light);
+
+}
+
+.btn-secondary:hover{
+
+    background:var(--surface-3);
+
+}
+
+/* ==========================================================
+   GLOW HELPERS
+========================================================== */
+
+.glow{
+
+    box-shadow:var(--shadow-glow);
+
+}
+
+.glow-lg{
+
+    box-shadow:var(--shadow-glow-lg);
+
+}
+
+/* ==========================================================
+   DIVIDERS
+========================================================== */
+
+.divider{
+
+    width:100%;
+
+    height:1px;
+
+    background:var(--border-light);
+
+}
+
+/* ==========================================================
+   LOADING
+========================================================== */
+
+.loading{
+
+    pointer-events:none;
+
+    opacity:.7;
+
+}
+
+.skeleton{
+
+    position:relative;
+
+    overflow:hidden;
+
+    background:rgba(255,255,255,.06);
+
+}
+
+.skeleton::after{
+
+    content:"";
+
+    position:absolute;
+
+    inset:0;
+
+    transform:translateX(-100%);
+
+    background:
+
+    linear-gradient(
+
+        90deg,
+
+        transparent,
+
+        rgba(255,255,255,.15),
+
+        transparent
+
+    );
+
+    animation:skeleton-loading 1.4s infinite;
+
+}
+
+/* ==========================================================
+   ACCESSIBILITY
+========================================================== */
+
+.sr-only{
+
+    position:absolute;
+
+    width:1px;
+
+    height:1px;
+
+    padding:0;
+
+    margin:-1px;
+
+    overflow:hidden;
+
+    clip:rect(0,0,0,0);
+
+    white-space:nowrap;
+
+    border:0;
+
+}
+
+/* ==========================================================
+   REDUCED MOTION
+========================================================== */
+
+@media (prefers-reduced-motion:reduce){
+
+*,
+*::before,
+*::after{
+
+animation:none !important;
+
+transition:none !important;
+
+scroll-behavior:auto !important;
+
+}
+
+}
+
+/* ==========================================================
+   PRINT
+========================================================== */
+
+@media print{
+
+body{
+
+background:white;
+
+color:black;
+
+}
+
+.glass,
+.card{
+
+box-shadow:none;
+
+backdrop-filter:none;
+
+background:white;
+
+}
+
+}
+
+/* ==========================================================
+   KEYFRAMES USED BY GLOBAL
+========================================================== */
+
+@keyframes skeleton-loading{
+
+0%{
+
+transform:translateX(-100%);
+
+}
+
+100%{
+
+transform:translateX(100%);
+
+}
+
+}

@@ -1,0 +1,59 @@
+# Caddy v2 config for the single-VM deployment.
+#
+# Caddy upgrades WebSocket connections through reverse_proxy automatically —
+# there is no Upgrade/Connection header block to write as there would be in
+# nginx, and adding one is a common way to break it.
+#
+# TLS is automatic: Caddy obtains and renews a certificate for SITE_DOMAIN on
+# first boot, which is what satisfies getUserMedia's and AudioWorklet's
+# secure-context requirement.
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "microphone=(self), camera=(), geolocation=(), payment=()"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.supabase.co https://*.sentry.io; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+	}
+
+	# --- Live session socket -------------------------------------------------
+	# No timeouts configured on purpose. Caddy does not impose a read timeout
+	# that would sever a long conversation, and the app enforces its own cap
+	# through MAX_SESSION_SECONDS instead.
+	handle /ws/* {
+		reverse_proxy backend:8000
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	handle /health {
+		reverse_proxy backend:8000
+	}
+
+	# --- Static SPA ----------------------------------------------------------
+	handle {
+		root * /srv/www
+
+		# Vite emits content-hashed asset filenames, so assets are immutable
+		# and index.html must never be cached, or a deploy serves a stale
+		# document pointing at assets that no longer exist.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+
+		# Client-side routing: unknown paths fall back to the document.
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
