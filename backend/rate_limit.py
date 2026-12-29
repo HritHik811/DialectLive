@@ -116,8 +116,8 @@ class RateLimiter:
                 allowed=False,
                 reason="ip_concurrent",
                 message=(
-                    f"You already have {self._active_per_ip[ip]} practice session(s) open. "
-                    "Close one before starting another."
+                    "Too many conversations are open on this internet connection. "
+                    "Close one, or wait a moment."
                 ),
                 retry_after_s=5,
             )

@@ -97,13 +97,61 @@ class TestSignIn:
         assert reply["code"] == "unauthenticated"
         assert fake_live.created == [] and signed_in.claims == []
 
-    def test_one_user_cannot_hold_many_sessions(self, client, fake_live, signed_in):
+    def test_a_new_session_replaces_the_users_old_one(
+        self, client, fake_live, signed_in, monkeypatch
+    ):
+        monkeypatch.setattr(
+            main, "settings", dataclasses.replace(main.settings, max_sessions_per_user=1)
+        )
+        with client.websocket_connect("/ws/session", headers=ORIGIN) as old:
+            old.send_json(start_frame(access_token=token()))
+            assert old.receive_json()["type"] == "ready"
+            with client.websocket_connect("/ws/session", headers=ORIGIN) as new:
+                new.send_json(start_frame(access_token=token()))
+                assert old.receive_json()["code"] == "replaced"
+                assert old.receive_json()["type"] == "closing"
+                old.close()
+                assert new.receive_json()["type"] == "ready"
+                assert main.user_limiter.active_for_ip("user-1") == 1
+        assert first_reply(client, start_frame(access_token=token()))["type"] == "ready"
+
+    def test_another_users_session_is_left_alone(
+        self, client, fake_live, signed_in, monkeypatch
+    ):
+        monkeypatch.setattr(
+            main, "settings", dataclasses.replace(main.settings, max_sessions_per_user=1)
+        )
+        with client.websocket_connect("/ws/session", headers=ORIGIN) as mine:
+            mine.send_json(start_frame(access_token=token()))
+            assert mine.receive_json()["type"] == "ready"
+            with client.websocket_connect("/ws/session", headers=ORIGIN) as theirs:
+                theirs.send_json(start_frame(access_token=token(sub="user-2")))
+                assert theirs.receive_json()["type"] == "ready"
+                assert not main.live_slots["user-1"][0].replaced.is_set()
+
+    def test_still_refused_if_the_old_session_will_not_end(
+        self, client, fake_live, signed_in, monkeypatch
+    ):
+        monkeypatch.setattr(main, "REPLACE_TIMEOUT_SECONDS", 0.05)
+        monkeypatch.setattr(
+            main, "settings", dataclasses.replace(main.settings, max_sessions_per_user=1)
+        )
+        main.user_limiter.acquire("user-1")
+        monkeypatch.setitem(main.live_slots, "user-1", [main.LiveSlot()])
+        assert first_reply(client, start_frame(access_token=token()))["code"] == "user_limit"
+
+    def test_silent_connection_is_closed_and_frees_its_slot(
+        self, client, fake_live, signed_in, monkeypatch
+    ):
+        monkeypatch.setattr(
+            main, "settings", dataclasses.replace(main.settings, idle_timeout_seconds=0.2)
+        )
         with client.websocket_connect("/ws/session", headers=ORIGIN) as ws:
             ws.send_json(start_frame(access_token=token()))
             assert ws.receive_json()["type"] == "ready"
-            assert first_reply(client, start_frame(access_token=token()))["code"] == "user_limit"
-        # The slot is given back, so the same user can start again.
-        assert first_reply(client, start_frame(access_token=token()))["type"] == "ready"
+            assert ws.receive_json()["code"] == "idle"
+        assert main.user_limiter.active_for_ip("user-1") == 0
+        assert main.live_slots == {}
 
     def test_refused_claim_gives_the_slot_back(self, client, fake_live, signed_in, monkeypatch):
         async def refuse(_tok):

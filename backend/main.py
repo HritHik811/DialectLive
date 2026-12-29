@@ -59,6 +59,18 @@ user_limiter = RateLimiter(
     window_seconds=settings.rate_limit_window_seconds,
 )
 
+
+class LiveSlot:
+    """A signed-in user's running conversation, so a newer one can replace it."""
+
+    def __init__(self) -> None:
+        self.replaced = asyncio.Event()  # set by the newer conversation
+        self.released = asyncio.Event()  # set once the slot is free again
+
+
+# Oldest first.
+live_slots: dict[str, list[LiveSlot]] = {}
+
 auth_client = (
     SupabaseAuth(settings.supabase_url, settings.supabase_publishable_key)
     if settings.supabase_url and settings.supabase_publishable_key
@@ -82,6 +94,9 @@ WS_CLOSE_TRY_AGAIN_LATER = 1013
 
 # How long to wait for the browser to acknowledge a close.
 CLOSE_TIMEOUT_SECONDS = 2
+
+# How long a new conversation waits for the one it replaces to finish.
+REPLACE_TIMEOUT_SECONDS = 5
 
 
 @asynccontextmanager
@@ -388,11 +403,35 @@ async def _run_session(websocket: WebSocket, session_id: str, ip: str) -> None:
         await _try_close(websocket, WS_CLOSE_POLICY_VIOLATION, exc.code)
         return
 
+    slot = LiveSlot()
+    if user_id is not None:
+        live_slots.setdefault(user_id, []).append(slot)
     try:
-        await _run_conversation(websocket, session_id, ip, parsed, metrics)
+        await _run_conversation(websocket, session_id, ip, parsed, metrics, slot)
     finally:
         if user_id is not None:
+            live_slots[user_id].remove(slot)
+            if not live_slots[user_id]:
+                del live_slots[user_id]
             user_limiter.release(user_id)
+            slot.released.set()
+
+
+async def _make_room(user_id: str) -> None:
+    """End this user's oldest conversation if they are at their limit.
+
+    Someone who opens a new conversation is done with the old one, which is
+    often a tab they forgot or a connection that died without saying so.
+    """
+    limit = settings.max_sessions_per_user
+    waiting = [s for s in live_slots.get(user_id, ()) if not s.replaced.is_set()]
+    if not limit or user_limiter.active_for_ip(user_id) < limit or not waiting:
+        return
+    waiting[0].replaced.set()
+    try:
+        await asyncio.wait_for(waiting[0].released.wait(), REPLACE_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        pass  # the limiter below still refuses if the slot isn't free
 
 
 async def _authorise(token: object) -> str | None:
@@ -407,9 +446,13 @@ async def _authorise(token: object) -> str | None:
         raise AuthError("server_misconfigured", "Sign-in isn't set up on this server yet.")
 
     user = await auth_client.verify(token)
+    await _make_room(user.id)
     decision = user_limiter.acquire(user.id)
     if not decision.allowed:
-        raise AuthError("user_limit", decision.message or "", decision.retry_after_s)
+        message = decision.message or ""
+        if decision.reason == "ip_concurrent":
+            message = "Your last conversation is still closing."
+        raise AuthError("user_limit", message, decision.retry_after_s)
     try:
         await auth_client.claim_session(token)
     except BaseException:
@@ -424,6 +467,7 @@ async def _run_conversation(
     ip: str,
     parsed: StartParams,
     metrics: SessionMetrics,
+    slot: LiveSlot,
 ) -> None:
     log_event(
         logger,
@@ -458,7 +502,7 @@ async def _run_conversation(
                     "max_session_seconds": settings.max_session_seconds,
                 },
             )
-            end_reason = await _pump(websocket, live, metrics, session_id)
+            end_reason = await _pump(websocket, live, metrics, session_id, slot)
     except asyncio.CancelledError:
         end_reason = "cancelled"
         raise
@@ -500,7 +544,11 @@ def _clean_text(raw: object) -> str:
 
 
 async def _pump(
-    websocket: WebSocket, live: LiveSession, metrics: SessionMetrics, session_id: str
+    websocket: WebSocket,
+    live: LiveSession,
+    metrics: SessionMetrics,
+    session_id: str,
+    slot: LiveSlot,
 ) -> str:
     """Run both directions until one finishes. Returns the end reason."""
 
@@ -514,7 +562,14 @@ async def _pump(
         )
         while True:
             try:
-                raw = await websocket.receive_text()
+                # The page sends sound non-stop, even while nobody speaks. If that
+                # stops, the page is gone or its microphone is, and waiting
+                # longer would only keep the slot from someone else.
+                raw = await asyncio.wait_for(
+                    websocket.receive_text(), settings.idle_timeout_seconds or None
+                )
+            except asyncio.TimeoutError:
+                return "idle"
             except WebSocketDisconnect:
                 return "client_disconnect"
             except KeyError:  # a binary frame; the protocol is text only
@@ -631,8 +686,10 @@ async def _pump(
     to_gemini = asyncio.create_task(client_to_gemini(), name=f"{session_id}-to-gemini")
     to_client = asyncio.create_task(gemini_to_client(), name=f"{session_id}-to-client")
 
+    replaced = asyncio.create_task(slot.replaced.wait(), name=f"{session_id}-replaced")
+
     done, pending = await asyncio.wait(
-        {to_gemini, to_client},
+        {to_gemini, to_client, replaced},
         timeout=settings.max_session_seconds or None,
         return_when=asyncio.FIRST_COMPLETED,
     )
@@ -663,10 +720,31 @@ async def _pump(
         )
         return "duration_cap"
 
+    if replaced in done:
+        await _try_send(
+            websocket,
+            {
+                "type": "error",
+                "code": "replaced",
+                "message": "This conversation ended because you started a new one.",
+            },
+        )
+        return "replaced"
+
     for task in done:
         exception = task.exception()
         if exception is not None:
             raise exception
-        return task.result() or "complete"
+        reason = task.result() or "complete"
+        if reason == "idle":
+            await _try_send(
+                websocket,
+                {
+                    "type": "error",
+                    "code": "idle",
+                    "message": "We stopped hearing your microphone. Reconnect to carry on.",
+                },
+            )
+        return reason
 
     return "complete"

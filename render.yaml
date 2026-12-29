@@ -71,7 +71,11 @@ services:
       # ---- Guardrails tuned for a free instance ----
       - key: MAX_SESSION_SECONDS
         value: "600"
+      # Two, so people sharing a network can both practise, and so a new
+      # conversation can get in to replace a user's old one.
       - key: MAX_SESSIONS_PER_IP
+        value: "2"
+      - key: MAX_SESSIONS_PER_USER
         value: "1"
       - key: MAX_CONCURRENT_SESSIONS
         value: "3"

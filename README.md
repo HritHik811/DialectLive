@@ -230,8 +230,9 @@ limit set to `0` means unlimited.**
 | `TRUST_PROXY_HEADERS` | `false` | Use the **last** `X-Forwarded-For` entry. Only behind a proxy you run yourself. |
 | `MAX_SESSION_SECONDS` | `900` | Hard cap on one conversation. |
 | `MAX_SESSIONS_PER_IP` | `2` | Concurrent sessions per client IP. |
-| `MAX_SESSIONS_PER_USER` | `2` | Concurrent sessions per signed-in user. |
+| `MAX_SESSIONS_PER_USER` | `2` | Concurrent sessions per signed-in user. At the limit, a new one replaces the oldest. |
 | `START_TIMEOUT_SECONDS` | `10` | Drops connections that open and stay silent. |
+| `IDLE_TIMEOUT_SECONDS` | `20` | Ends a conversation whose microphone data stops arriving. |
 | `SENTRY_DSN`, `APP_ENV` | — | Optional error reports, without conversations or user details. |
 | `ENABLE_DOCS` | `false` | Serve the API explorer at `/docs`. |
 | `MAX_CONCURRENT_SESSIONS` | `50` | Concurrent sessions per process. |
@@ -262,7 +263,7 @@ event=session_end session=1f3a9c20 reason=client_stop duration_s=86.4 turns=12 t
 ```
 
 `reason` on `session_end` is one of `client_stop`, `client_disconnect`,
-`duration_cap`, `upstream_closed`, `server_error`.
+`duration_cap`, `upstream_closed`, `server_error`, `idle`, `replaced`.
 
 The custom-scenario description is logged as a character count only — it's the
 learner's own words, not telemetry.

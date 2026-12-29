@@ -82,6 +82,7 @@ class Settings:
     max_sessions_per_ip: int = 2
     max_sessions_per_user: int = 2
     start_timeout_seconds: int = 10
+    idle_timeout_seconds: int = 20
     max_concurrent_sessions: int = 50
     session_starts_per_window: int = 10
     rate_limit_window_seconds: int = 60
@@ -119,6 +120,7 @@ class Settings:
             max_sessions_per_ip=_int("MAX_SESSIONS_PER_IP", 2),
             max_sessions_per_user=_int("MAX_SESSIONS_PER_USER", 2),
             start_timeout_seconds=_int("START_TIMEOUT_SECONDS", 10),
+            idle_timeout_seconds=_int("IDLE_TIMEOUT_SECONDS", 20),
             max_concurrent_sessions=_int("MAX_CONCURRENT_SESSIONS", 50),
             session_starts_per_window=_int("SESSION_STARTS_PER_WINDOW", 10),
             rate_limit_window_seconds=_int("RATE_LIMIT_WINDOW_SECONDS", 60),
